@@ -207,7 +207,83 @@ def validar_matriz(riesgos: list[dict] | None = None) -> list[str]:
     return problemas
 
 
+def _celda(texto: object) -> str:
+    """Deja un texto apto para una celda de tabla Markdown.
+
+    Un ``|`` sin escapar parte la celda en dos y rompe la tabla entera; un salto
+    de línea la corta a la mitad. Ninguno de los dos se ve a simple vista en el
+    código fuente, así que se neutralizan aquí y no en cada fila.
+    """
+
+    return str(texto).replace("|", r"\|").replace("\n", " ").strip()
+
+
+def documento_markdown(riesgos: list[dict] | None = None) -> str:
+    """Devuelve la matriz completa como documento Markdown con su tabla.
+
+    La tabla se arma desde ``RIESGOS``: el documento es una vista del código, no
+    un archivo paralelo. Regenerarlo es ``python matriz_riesgos.py --escribir-docs``.
+    """
+
+    evaluados = evaluar_matriz(riesgos)
+
+    lineas = [
+        "# Matriz de riesgos del sistema RAG",
+        "",
+        "> **Documento generado.** Se arma desde `RIESGOS` en `matriz_riesgos.py`;",
+        "> no se edita a mano. Para actualizarlo:",
+        "> `.venv/Scripts/python.exe matriz_riesgos.py --escribir-docs`.",
+        ">",
+        "> Puntaje = probabilidad × impacto (escala 1–5). Umbrales:"
+        " CRITICO ≥ 15, ALTO ≥ 9, MEDIO ≥ 4, BAJO ≥ 0.",
+        "",
+        "| # | Riesgo | Prob. | Impacto | Puntaje | Categoría | Mitigación (mecanismo y bloque) | Supervisión humana |",
+        "|---:|---|---:|---:|---:|---|---|---|",
+    ]
+
+    for posicion, fila in enumerate(evaluados, start=1):
+        lineas.append(
+            "| {n} | {riesgo} | {p} | {i} | {puntaje} | {categoria} | {mitigacion} | {supervision} |".format(
+                n=posicion,
+                riesgo=_celda(fila["riesgo"]),
+                p=fila["probabilidad"],
+                i=fila["impacto"],
+                puntaje=fila["puntaje"],
+                categoria=fila["categoria"],
+                mitigacion=_celda(fila["mitigacion"]),
+                supervision=_celda(fila["supervision"]) or "—",
+            )
+        )
+
+    graves = [f for f in evaluados if f["categoria"] in ("ALTO", "CRITICO")]
+    lineas += [
+        "",
+        f"**{len(evaluados)} riesgos registrados, {len(graves)} ALTO o CRÍTICO.**"
+        " Toda fila ALTO o CRÍTICO nombra el punto de supervisión humana que la frena"
+        " antes de que ocurra.",
+        "",
+    ]
+
+    return "\n".join(lineas)
+
+
+RUTA_DOCS = "docs/matriz_riesgos.md"
+
+
+def escribir_docs(ruta: str = RUTA_DOCS) -> str:
+    """Escribe el documento en ``ruta`` y devuelve la ruta usada."""
+
+    with open(ruta, "w", encoding="utf-8", newline="\n") as archivo:
+        archivo.write(documento_markdown())
+    return ruta
+
+
 def main() -> int:
+    if "--escribir-docs" in sys.argv[1:]:
+        ruta = escribir_docs()
+        print(f"matriz escrita en {ruta}")
+        return 0
+
     evaluados = evaluar_matriz()
 
     print(f"{'CATEGORIA':9} {'PUNTAJE':>7}  RIESGO")

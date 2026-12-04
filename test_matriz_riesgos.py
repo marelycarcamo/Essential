@@ -16,7 +16,9 @@ import pytest
 from matriz_riesgos import (
     CATEGORIAS,
     RIESGOS,
+    RUTA_DOCS,
     categoria_riesgo,
+    documento_markdown,
     esta_en_el_limite,
     evaluar_matriz,
     puntaje_riesgo,
@@ -165,3 +167,63 @@ def test_detecta_una_matriz_sin_ningun_riesgo_grave():
 def test_toda_fila_real_declara_su_punto_de_supervision():
     for riesgo in RIESGOS:
         assert "supervision" in riesgo
+
+
+# --- Documento Markdown para la rúbrica de gobernanza ----------------------
+
+
+def _filas_de_la_tabla(texto: str) -> list[str]:
+    """Filas de datos de la tabla (sin el encabezado ni el separador)."""
+
+    lineas = [linea for linea in texto.splitlines() if linea.startswith("|")]
+    # La primera línea de tabla es el encabezado, la segunda el separador.
+    return lineas[2:]
+
+
+def test_la_tabla_tiene_al_menos_seis_filas():
+    """La rúbrica pide una tabla Markdown con 6 filas o más."""
+
+    filas = _filas_de_la_tabla(documento_markdown())
+
+    assert len(filas) >= 6, f"la tabla tiene {len(filas)} filas; la rúbrica pide 6"
+    assert len(filas) == len(RIESGOS)
+
+
+def test_la_tabla_incluye_cada_riesgo_del_codigo():
+    texto = documento_markdown()
+
+    for riesgo in evaluar_matriz():
+        # Se compara el comienzo del texto: la celda lo deja en una sola línea.
+        assert riesgo["riesgo"][:40] in texto
+
+
+def test_la_tabla_no_rompe_celdas_con_pipe_ni_saltos_de_linea():
+    texto = documento_markdown()
+
+    for fila in _filas_de_la_tabla(texto):
+        # 8 columnas => 9 pipes separadores, contando los dos de los extremos.
+        assert fila.count("|") == 9, fila
+
+
+def test_el_documento_en_docs_esta_sincronizado_con_el_codigo():
+    """Si alguien edita el .md a mano, este test lo delata.
+
+    Antes de fallar dice cómo regenerarlo: un test que solo rompe deja a quien lo
+    lee buscando la causa.
+    """
+
+    from pathlib import Path
+
+    ruta = Path(RUTA_DOCS)
+    assert ruta.exists(), (
+        f"falta {RUTA_DOCS}; regenéralo con: "
+        ".venv/Scripts/python.exe matriz_riesgos.py --escribir-docs"
+    )
+
+    en_disco = ruta.read_text(encoding="utf-8").replace("\r\n", "\n")
+    generado = documento_markdown().replace("\r\n", "\n")
+
+    assert en_disco == generado, (
+        f"{RUTA_DOCS} no coincide con el código; regenéralo con: "
+        ".venv/Scripts/python.exe matriz_riesgos.py --escribir-docs"
+    )
