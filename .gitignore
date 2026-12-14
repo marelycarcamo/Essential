@@ -11,6 +11,23 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 
+# Artefactos de pytest: caché de la última corrida y carpetas temporales de las
+# pruebas. No son del proyecto: se crean al correr la suite y se regeneran solas.
+# Si `pytest-of-*/` aparece en la raíz del repo es señal de que TEMP quedó
+# apuntando aquí; el temporal conviene que viva fuera del repositorio.
+.pytest_cache/
+pytest-of-*/
+pytest-cache-files-*/
+
+# Cache de pip, si alguna vez se instala con la carpeta del proyecto como destino.
+# En este repositorio apareció una con 773 archivos y 110 MB: no es del proyecto y
+# en un push viajaría entera al repositorio remoto.
+pip/
+
+# Diagnósticos locales que se crean al probar la base vectorial
+diag-chroma-*/
+diag_*.txt
+
 # Archivos del sistema operativo y del editor
 .DS_Store
 Thumbs.db
